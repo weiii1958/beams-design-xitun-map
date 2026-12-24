@@ -6,9 +6,11 @@ const st={},mine={},subs=[],want=new Set();let cs=[],up=false,wait=[],cb=()=>{};
 const snap=p=>({id:p.split('/').pop(),exists:!!(st[p]&&st[p].d),data:()=>st[p]&&st[p].d,metadata:{fromCache:false}});
 const qs=c=>({docs:Object.keys(st).filter(p=>st[p].d&&p.startsWith(c+'/')&&p.split('/').length==c.split('/').length+1).map(snap),metadata:{fromCache:false}});
 const fire=p=>subs.slice().forEach(s=>{if(s.p==p)s.f(snap(p));else if(s.c&&p.startsWith(s.p+'/')&&p.split('/').length==s.p.split('/').length+1)s.f(qs(s.p))});
-const recv=(t,m)=>{if(!t.startsWith(PRE)||m.length>20000)return;const p=t.slice(PRE.length);
+// 收到的文字一律去掉能變成網頁語法的符號
+const clean=x=>typeof x=='string'?x.replace(/[<>&"'`]/g,''):Array.isArray(x)?x.map(clean):x&&typeof x=='object'?Object.fromEntries(Object.entries(x).filter(([k])=>k!='__proto__').map(([k,v])=>[clean(k),clean(v)])):x;
+const recv=(t,m)=>{if(!t.startsWith(PRE)||m.length>90000)return;const p=t.slice(PRE.length);
 if(p.endsWith('/_ask')){const r=p.slice(0,-5);for(const q in mine)if(q==r||q.startsWith(r+'/'))send(q);return}
-let v;try{v=JSON.parse(m)}catch(e){return}if(!v||typeof v.v!='number')return;const o=st[p];if(o&&o.v>=v.v)return;st[p]={v:v.v,d:v.d&&typeof v.d=='object'?v.d:null};fire(p)};
+let v;try{v=JSON.parse(m)}catch(e){return}if(!v||typeof v.v!='number')return;const o=st[p];if(o&&o.v>=v.v)return;st[p]={v:v.v,d:v.d&&typeof v.d=='object'?clean(v.d):null};fire(p)};
 const send=p=>cs.forEach(c=>{if(c.connected)c.publish(PRE+p,JSON.stringify(st[p]),{qos:1,retain:true})});
 const ask=r=>cs.forEach(c=>{if(c.connected)c.publish(PRE+r+'/_ask','1',{qos:0})});
 const room=p=>p.split('/').slice(0,2).join('/');
